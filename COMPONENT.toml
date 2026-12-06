@@ -1,0 +1,26 @@
+# ---
+# schema: .sigmaos-component JSON schema
+# ---
+
+[component]
+name = "sigmaos-nvtop"
+kind = "system_tool"
+version = "0.1.0"
+format = "bash"
+id = "sigmaos-nvtop"
+license = "GPL-3.0-or-later"
+description = "GPU monitor — nvtop/nvidia-smi/sysfs fallback."
+
+[component.metadata]
+category = "sigmaos"
+branch = "main"
+docs = "github-wiki"
+
+[contract]
+provides = ["hardware_monitoring"]
+depends_on = []
+
+[maturity]
+status = "Stable"
+test_evidence = "bash -n clean; live i915 GPU verified"
+next_milestone = ""

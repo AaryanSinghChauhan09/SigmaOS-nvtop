@@ -1,0 +1,101 @@
+#!/usr/bin/env bash
+# sigmaos-nvtop — GPU monitoring wrapper for SigmaOS.
+# Prefers nvtop(1) for NVIDIA; falls back to nvidia-smi and sysfs for
+# AMD/Intel. Complements sigmaos-perf-monitor's one-shot summary.
+# Inspired by nvtop, btop GPU module, and `nvidia-smi dmon`.
+#
+# Commands:
+#   sigmaos-nvtop            Interactive nvtop (or one-shot fallback)
+#   sigmaos-nvtop once       Single sample of all GPUs
+#   sigmaos-nvtop watch [N]  Sample every 2s, N samples (default 5)
+#   sigmaos-nvtop list       List detected GPUs + driver
+#   -h, --help               Show this help
+#
+# Exit code: 0 ok, 1 usage, 2 no GPU tooling.
+
+set -u
+PROG="sigmaos-nvtop"
+NVT="${SIGMAOS_NVT:-nvtop}"
+NVSMI="${SIGMAOS_NVSMI:-nvidia-smi}"
+LSPCI="${SIGMAOS_LSPCI:-lspci}"
+
+usage() {
+    cat <<EOF
+Usage: $PROG [command]
+
+  (none)      Interactive nvtop if available, else one-shot summary
+  once        Single sample of all GPUs
+  watch [N]   Sample every 2s, N times (default 5)
+  list        Detected GPUs + drivers
+  -h, --help  Show this help
+EOF
+}
+
+gpu_lines() {
+    # One line per GPU: name | driver | util% | mem_used | temp
+    if command -v "$NVSMI" >/dev/null 2>&1 && "$NVSMI" -L >/dev/null 2>&1; then
+        "$NVSMI" --query-gpu=index,name,driver_name,utilization.gpu,memory.used,memory.total,temperature.gpu \
+            --format=csv,noheader,nounits 2>/dev/null | while IFS=, read -r idx name drv util mem memtot temp; do
+            printf 'GPU %s | %s | %s | util %s%% | mem %s/%s MiB | %s C\n' \
+                "$idx" "$name" "$drv" "${util// /}" "${mem// /}" "${memtot// /}" "${temp// /}"
+            done
+        return 0
+    fi
+    # sysfs fallback for amdgpu/intel
+    local found=0
+    for d in /sys/class/drm/card[0-9]*/device; do
+        [[ -d "$d" ]] || continue
+        [[ "$(basename "$(dirname "$d")")" == *-* ]] && continue
+        local name drv
+        name=$(cat "$d/product_name" 2>/dev/null || basename "$(dirname "$d")")
+        drv=$(basename "$(readlink "$d/driver" 2>/dev/null)" 2>/dev/null || echo "?")
+        printf 'GPU %s | %s | driver %s\n' "$(basename $(dirname "$d"))" "$name" "$drv"
+        found=1
+    done
+    (( found )) || echo "No GPUs detected"
+    return 0
+}
+
+cmd_once() { gpu_lines; }
+
+cmd_watch() {
+    local n="${1:-5}"
+    if command -v "$NVT" >/dev/null 2>&1; then
+        "$NVT" -s -o "$n" 2>/dev/null || gpu_lines
+    else
+        for i in $(seq 1 "$n"); do
+            echo "--- sample $i/$(date +%H:%M:%S)"
+            gpu_lines
+            (( i < n )) && sleep 2
+        done
+    fi
+}
+
+cmd_list() {
+    have_any || return 2
+    gpu_lines
+    echo
+    if command -v "$LSPCI" >/dev/null 2>&1; then
+        "$LSPCI" 2>/dev/null | grep -iE 'vga|3d|display' | head -5
+    fi
+}
+
+have_any() {
+    command -v "$NVT" >/dev/null 2>&1 || command -v "$NVSMI" >/dev/null 2>&1 || \
+        compgen -G '/sys/class/drm/card[0-9]*/device' >/dev/null || {
+            echo "$PROG: no GPU tooling found (install nvtop/nvidia-smi)" >&2; return 2; }
+}
+
+case "${1:-auto}" in
+    ""|auto)
+        if command -v "$NVT" >/dev/null 2>&1 && [[ -t 0 && -t 1 ]]; then
+            exec "$NVT"
+        else
+            gpu_lines
+        fi ;;
+    once)  cmd_once ;;
+    watch) shift; cmd_watch "$@" ;;
+    list)  cmd_list ;;
+    -h|--help|help) usage; exit 0 ;;
+    *) echo "$PROG: unknown command: $1" >&2; usage >&2; exit 1 ;;
+esac
