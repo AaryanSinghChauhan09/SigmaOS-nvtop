@@ -31,6 +31,42 @@ Usage: $PROG [command]
 EOF
 }
 
+gpu_json() {
+    if command -v "$NVSMI" >/dev/null 2>&1 && "$NVSMI" -L >/dev/null 2>&1; then
+        "$NVSMI" --query-gpu=index,name,driver_name,utilization.gpu,memory.used,memory.total,temperature.gpu \
+            --format=csv,noheader,nounits 2>/dev/null | python3 -c '
+import sys, json, csv
+rows = []
+for r in csv.reader(sys.stdin):
+    if len(r) < 7: continue
+    idx, name, drv, util, mem, memtot, temp = [x.strip() for x in r[:7]]
+    def num(s):
+        try: return float(s)
+        except Exception: return None
+    rows.append({"index": int(idx) if idx.isdigit() else idx, "name": name, "driver": drv,
+                 "util_gpu_pct": num(util), "mem_used_mib": num(mem), "mem_total_mib": num(memtot),
+                 "temp_c": num(temp)})
+print(json.dumps({"gpus": rows, "count": len(rows)}))'
+        return 0
+    fi
+    local d found=0
+    for d in /sys/class/drm/card[0-9]*/device; do
+        [[ -d "$d" ]] || continue
+        [[ "$(basename "$(dirname "$d")")" == *-* ]] && continue
+        found=1
+    done
+    (( found )) || { echo '{"gpus":[],"count":0}'; return 0; }
+    for d in /sys/class/drm/card[0-9]*/device; do
+        [[ -d "$d" ]] || continue
+        [[ "$(basename "$(dirname "$d")")" == *-* ]] && continue
+        printf '%s\t%s\t%s\n' "$(basename $(dirname "$d"))" \
+            "$(cat "$d/product_name" 2>/dev/null || basename "$(dirname "$d")")" \
+            "$(basename "$(readlink "$d/driver" 2>/dev/null)" 2>/dev/null || echo '?')"
+    done | python3 -c 'import sys,json
+rows=[{"device":p[0],"name":p[1],"driver":p[2]} for p in (l.rstrip("\n").split("\t") for l in sys.stdin) if len(p)>=3]
+print(json.dumps({"gpus":rows,"count":len(rows)}))'
+}
+
 gpu_lines() {
     # One line per GPU: name | driver | util% | mem_used | temp
     if command -v "$NVSMI" >/dev/null 2>&1 && "$NVSMI" -L >/dev/null 2>&1; then
@@ -56,7 +92,9 @@ gpu_lines() {
     return 0
 }
 
-cmd_once() { gpu_lines; }
+cmd_once() {
+    if [[ "${1:-}" == "--json" ]]; then gpu_json; else gpu_lines; fi
+}
 
 cmd_watch() {
     local n="${1:-5}"
@@ -93,7 +131,8 @@ case "${1:-auto}" in
         else
             gpu_lines
         fi ;;
-    once)  cmd_once ;;
+    once)  shift; cmd_once "$@" ;;
+    --json) gpu_json ;;
     watch) shift; cmd_watch "$@" ;;
     list)  cmd_list ;;
     -h|--help|help) usage; exit 0 ;;
