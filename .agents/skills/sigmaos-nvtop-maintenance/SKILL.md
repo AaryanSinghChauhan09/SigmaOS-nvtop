@@ -1,6 +1,6 @@
 ---
 name: sigmaos-nvtop-maintenance
-description: Maintain SigmaOS-nvtop (sigmaos): GPU monitor — nvtop/nvidia-smi/sysfs fallback.
+description: "Maintain SigmaOS-nvtop (sigmaos): GPU monitor — nvtop/nvidia-smi/sysfs fallback."
 ---
 
 # SigmaOS-nvtop Maintenance & Parity Skill
