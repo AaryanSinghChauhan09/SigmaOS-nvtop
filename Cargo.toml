@@ -3,7 +3,7 @@ name = "sigmaos-nvtop"
 version = "0.1.0"
 edition = "2021"
 license = "GPL-3.0-or-later"
-description = "GPU monitor â nvtop/nvidia-smi/sysfs fallback."
+description = "GPU monitor — nvtop/nvidia-smi/sysfs fallback."
 [[bin]]
 name = "sigmaos-nvtop"
 path = "src/main.rs"
