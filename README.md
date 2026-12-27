@@ -2,8 +2,8 @@
 
 - **Description:** GPU monitor — nvtop/nvidia-smi/sysfs fallback.
 - **Kind:** system_tool
-- **Language:** Rust · **Maturity:** Stable
-- **Implementation:** Rust crate — 1 source file(s), ~50 non-empty LOC + shell tool(s): `sigmaos-nvtop`
+- **Language:** shell · **Maturity:** Stable
+- **Implementation:** shell tool(s): `sigmaos-nvtop`
 - **Tests:** `tests/` present
 - **Provides:** `hardware_monitoring`
 
@@ -26,10 +26,6 @@ bash -n clean; live i915 GPU verified
 ## Quick start
 
 ```sh
-(no build recipe — see AGENTS.md)
-```
-
-```sh
 ./sigmaos-nvtop --help
 ```
 
@@ -41,7 +37,8 @@ bash -n clean; live i915 GPU verified
 ## Build & Test
 
 ```sh
-(no build recipe — see AGENTS.md)
+bash -n sigmaos-nvtop
+./sigmaos-nvtop
 ```
 
 ## Agent notes
