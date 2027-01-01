@@ -71,7 +71,7 @@ Maintainer: SigmaOS Contributors <sigmaos@users.noreply.github.com>
 Section: utils
 Priority: optional
 Description: GPU monitor — nvtop/nvidia-smi/sysfs fallback
- GPU monitor — nvtop/nvidia-smi/sysfs fallback
+ SigmaOS component: GPU monitor — nvtop/nvidia-smi/sysfs fallback
 CTL
 
 PKG_DESC="$(sed -n 's/^Description: //p' "${STAGE}/DEBIAN/control" | head -1)"
