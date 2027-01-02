@@ -1,6 +1,7 @@
 ## SigmaOS-nvtop
 
 - [Home](Home.md)
+- [Development-Plan](Development-Plan.md) — SigmaOS-nvtop — Development Plan
 - [nvtop_Wiki](nvtop_Wiki.md) — SigmaOS-nvtop Component Wiki
 
 ## Fleet
